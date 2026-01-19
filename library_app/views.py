@@ -1,31 +1,46 @@
 from django.shortcuts import render, redirect
 from .models import User, Book, Borrow
 from datetime import datetime
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required # protect against broken access control
 
+def Root_view(request): #makes landing page dynamic
+    if request.user.is_authenticated:
+        return redirect('home')
+    return redirect('login')
 
 def Login(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+    
     if request.method == 'POST':
         if 'verify' in request.POST:
             username = request.POST.get('username')
             password = request.POST.get('password')
-            print(username,password)
+
             user = authenticate(request, username=username, password=password)
+
             if user is not None:
                 login(request, user)
+                request.session.set_expiry(0)
                 return redirect('home')
             else:
                 return redirect('error')
                
-        
     return render(request, 'login.html')
+
+def Logout(request):
+    logout(request)
+    return redirect('login')
 
 def Error(request):
     return render(request, 'error.html')
 
+@login_required(login_url='login')
 def Home(request):
     return render(request, 'home.html')
 
+@login_required(login_url='login')
 def Write(request):
     users = User.objects.all()
     books = Book.objects.all()
@@ -81,7 +96,7 @@ def Write(request):
     return render(request, 'Write.html', {'users': users, 'books': books})
 
 
-
+@login_required(login_url='login')
 def Read(request):
     user = User.objects.all()
     book = Book.objects.all()
@@ -92,6 +107,7 @@ def Read(request):
         'borrows': borrow,
 })
 
+@login_required(login_url='login')
 def Delete(request):
     users = User.objects.all()
     books = Book.objects.all()
@@ -108,6 +124,7 @@ def Delete(request):
         
     return render(request, 'Delete.html', {'users': users, 'books': books})
 
+@login_required(login_url='login')
 def Update(request):
     users = User.objects.all()
     books = Book.objects.all()
@@ -125,6 +142,7 @@ def Update(request):
 
     return render(request,'Update.html', {'users': users, 'books': books})
 
+@login_required(login_url='login')
 def EditUser(request, user_id):
     user = User.objects.get(user_id=user_id)
 
@@ -139,6 +157,7 @@ def EditUser(request, user_id):
 
     return render(request, 'edituser.html')
 
+@login_required(login_url='login')
 def EditBook(request, book_id):
     book = Book.objects.get(book_id=book_id)
 
