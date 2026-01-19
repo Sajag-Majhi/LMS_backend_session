@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import Read,Home,Write,Delete,Update,EditUser,EditBook
+from .views import Read,Home,Write,Delete,Update,EditUser,EditBook,Login,Error
 
 urlpatterns = [
     path('',Home, name='home'),
@@ -9,4 +9,6 @@ urlpatterns = [
     path('update/', Update, name='update'),
     path('edit/user/<int:user_id>/',EditUser, name='edit_user'),
     path('edit/book/<int:book_id>/',EditBook, name='edit_book'),
+    path('login/', Login, name='login'),
+    path('error/', Error, name='error'),
 ]

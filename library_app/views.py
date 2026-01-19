@@ -1,6 +1,27 @@
 from django.shortcuts import render, redirect
 from .models import User, Book, Borrow
 from datetime import datetime
+from django.contrib.auth import authenticate, login
+
+
+def Login(request):
+    if request.method == 'POST':
+        if 'verify' in request.POST:
+            username = request.POST.get('username')
+            password = request.POST.get('password')
+            print(username,password)
+            user = authenticate(request, username=username, password=password)
+            if user is not None:
+                login(request, user)
+                return redirect('home')
+            else:
+                return redirect('error')
+               
+        
+    return render(request, 'login.html')
+
+def Error(request):
+    return render(request, 'error.html')
 
 def Home(request):
     return render(request, 'home.html')
