@@ -3,129 +3,147 @@ from .models import User, Book, Borrow
 from datetime import datetime
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required # protect against broken access control
+from django.http import JsonResponse
+import json
+from django.views.decorators.csrf import csrf_exempt
 
 def Root_view(request): #makes landing page dynamic
     if request.user.is_authenticated:
-        return redirect('home')
+        return redirect(    'home')
     return redirect('login')
 
+@csrf_exempt
 def Login(request):
-    if request.user.is_authenticated:
-        return redirect('home')
-    
     if request.method == 'POST':
-        if 'verify' in request.POST:
-            username = request.POST.get('username')
-            password = request.POST.get('password')
+        data = json.loads(request.body)
 
-            user = authenticate(request, username=username, password=password)
+        username = data.get('username')
+        password = data.get('password')
 
-            if user is not None:
-                login(request, user)
-                request.session.set_expiry(0)
-                return redirect('home')
-            else:
-                return redirect('error')
-               
-    return render(request, 'login.html')
+        user = authenticate(request, username=username, password=password)
+        print(username, password)
 
+        if user is not None:
+            login(request, user)
+            # request.session.set_expiry(0)
+            return JsonResponse({"success": True})
+        else:
+            return JsonResponse({"success": False})
+
+@csrf_exempt  # Only for testing. Use CSRF properly in production.
 def Logout(request):
-    logout(request)
-    return redirect('login')
+    if request.method == "POST":
+        logout(request)
+        return JsonResponse({"success": True})
+    return JsonResponse({"success": False})
 
 def Error(request):
     return render(request, 'error.html')
 
-@login_required(login_url='login')
 def Home(request):
     return render(request, 'home.html')
 
-@login_required(login_url='login')
-def Write(request):
-    users = User.objects.all()
-    books = Book.objects.all()
+@csrf_exempt
+def CreateUser(request):
     if request.method == 'POST':
-        if 'user_submit' in request.POST:
-            name = request.POST.get('name')
-            email = request.POST.get('email')
-            phone = request.POST.get('phone')
-            User.objects.create(name=name, email=email, phone=phone)
+        data = json.loads(request.body)
+        name = data.get('Name')
+        email = data.get('Email')
+        phone = data.get('Phone')
+        User.objects.create(name=name, email=email, phone=phone)
 
-        elif 'book_submit' in request.POST:
-            title = request.POST.get('title')
-            author = request.POST.get('author')
-            isbn = request.POST.get('isbn')
-            Book.objects.create(title=title, author=author, isbn=isbn)
+        return JsonResponse(
+            {
+                'message': 'Successfully created user',
+                'name' : name,
+                'email' : email,
+                'phone' : phone,
+            }
+        )
 
-        elif 'borrow_submit' in request.POST:
-            user_id = request.POST.get('user_id')
-            book_id = request.POST.get('book_id')
-            return_date_str = request.POST.get('return_date')  
-            if(return_date_str):
-                return_date = datetime.strptime(return_date_str, "%Y-%m-%d").date()
-            else:
-                return_date = None
-            # Convert IDs into actual objects from the database
-            user = User.objects.get(user_id=user_id)
-            book = Book.objects.get(book_id=book_id)
-            
-            # Create a Borrow entry
-            Borrow.objects.create(user_id=user, book_id=book, return_date=return_date)
+@csrf_exempt
+def CreateBook(request):
+    if(request.method == 'POST'):
+        data = json.loads(request.body)
+        title = data.get('title')
+        author = data.get('author')
+        isbn = data.get('isbn')
+        Book.objects.create(title=title, author=author, isbn=isbn)
 
-        elif 'return_submit' in request.POST:
-            user_id = request.POST.get('user_id')
-            book_id = request.POST.get('book_id')
-            return_date_str = request.POST.get('return_date')  
+        return JsonResponse(
+            {
+                'message' : 'Book successfully created',
+                'Title' : title,
+                'Author': author,
+                'ISBN': isbn,
+            }
+        )
 
-            return_date = datetime.strptime(return_date_str, "%Y-%m-%d").date() if return_date_str else None
-
-            # Get the actual objects
-            user = User.objects.get(user_id=user_id)
-            book = Book.objects.get(book_id=book_id)
-
-            # Find the active borrow (return_date is None) for this user + book
-            try:
-                borrow = Borrow.objects.filter(user_id=user, book_id=book, return_date__isnull=True).latest('borrow_id')
-                # Update return date
-                borrow.return_date = return_date
-                borrow.save()
-            except Borrow.DoesNotExist:
-                # No active borrow exists → optional: show error or create a new record
-                pass  # or Borrow.objects.create(user_id=user, book_id=book, return_date=return_date)
-
-    return render(request, 'Write.html', {'users': users, 'books': books})
-
-
-@login_required(login_url='login')
 def Read(request):
-    user = User.objects.all()
-    book = Book.objects.all()
-    borrow = Borrow.objects.all()
-    return render(request, 'Read.html', {
+    user = list(User.objects.values()) #JSON serialize, aka convert QuerySets to JSON
+    book = list(Book.objects.values())
+    borrow = list(Borrow.objects.values(
+        'borrow_id',
+        'borrow_date',
+        'return_date',
+        'user_id__name',
+        'book_id__title',   #join operation
+    ))
+    return JsonResponse({
         'users': user,
         'books': book,
         'borrows': borrow,
-})
+    })
 
-@login_required(login_url='login')
-def Delete(request):
-    users = User.objects.all()
-    books = Book.objects.all()
+@csrf_exempt
+def DeleteUser(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+
+        if user_id:
+            User.objects.filter(user_id=user_id).delete()
+            return JsonResponse(
+                {
+                    'Message': 'User deleted successfully',
+                    'user_id': user_id,
+                }
+            )
+
+@csrf_exempt    #causes error if not disabled
+def DeleteBook(request):
 
     if request.method == 'POST':
-        if 'user_submit' in request.POST:
-            user_id = request.POST.get('user_id')
-            if user_id:
-                User.objects.filter(user_id=user_id).delete()
-        if 'book_submit' in request.POST:
-            book_id = request.POST.get('book_id')
-            if book_id:
-                Book.objects.filter(book_id=book_id).delete()
-        
-    return render(request, 'Delete.html', {'users': users, 'books': books})
+        data = json.loads(request.body)
+        book_id = data.get("book_id")
 
-@login_required(login_url='login')
-def Update(request):
+        if book_id:
+            Book.objects.filter(book_id=book_id).delete()
+            return JsonResponse(
+                {
+                    'Message': 'Book deleted succesfully',
+                    'book_id': book_id,
+                }
+            )
+
+@csrf_exempt
+def CreateUser(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+        user = User.objects.get(user_id=user_id)
+        data.save()
+
+        return JsonResponse(
+            {
+                'message': 'Successfully created user',
+                'name' : name,
+                'email' : email,
+                'phone' : phone,
+            }
+        )
+
+def Update3(request):
     users = User.objects.all()
     books = Book.objects.all()
 
@@ -142,7 +160,6 @@ def Update(request):
 
     return render(request,'Update.html', {'users': users, 'books': books})
 
-@login_required(login_url='login')
 def EditUser(request, user_id):
     user = User.objects.get(user_id=user_id)
 
@@ -157,7 +174,6 @@ def EditUser(request, user_id):
 
     return render(request, 'edituser.html')
 
-@login_required(login_url='login')
 def EditBook(request, book_id):
     book = Book.objects.get(book_id=book_id)
 

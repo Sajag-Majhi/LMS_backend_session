@@ -30,9 +30,17 @@ ALLOWED_HOSTS = ['*']
 LOGIN_URL = '/login'
 LOGIN_REDIRECT_URL = '/home'
 LOGOUT_REDIRECT_URL = '/login'
+
+
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:5173",  # your React app
+]
+CORS_ALLOW_CREDENTIALS = True
+
 # Application definition
 
 INSTALLED_APPS = [
+    'corsheaders',
     'library_app.apps.LibraryAppConfig',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -43,6 +51,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",  # MUST be first
+    "django.middleware.common.CommonMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
