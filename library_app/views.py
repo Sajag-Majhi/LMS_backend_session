@@ -127,38 +127,34 @@ def DeleteBook(request):
             )
 
 @csrf_exempt
-def CreateUser(request):
+def UpdateUser(request):
     if request.method == 'POST':
         data = json.loads(request.body)
         user_id = data.get('user_id')
-        user = User.objects.get(user_id=user_id)
-        data.save()
+        # user = User.objects.get(user_id=user_id)
+        # data.save()
 
         return JsonResponse(
             {
-                'message': 'Successfully created user',
-                'name' : name,
-                'email' : email,
-                'phone' : phone,
+                'message': 'Successfully selected user',
+                'user_id': user_id,
             }
         )
 
-def Update3(request):
-    users = User.objects.all()
-    books = Book.objects.all()
-
+@csrf_exempt
+def UpdateBook(request):
     if request.method == 'POST':
-        if 'user_submit' in request.POST:
-            user_id = request.POST.get('user_id')
-            if user_id:
-                return redirect('edit_user', user_id = user_id)
-                
-        if 'book_submit' in request.POST:
-            book_id = request.POST.get('book_id')
-            if book_id:
-                return redirect('edit_book', book_id = book_id)
+        data = json.loads(request.body)
+        book_id = data.get('book_id')
+        # user = User.objects.get(user_id=user_id)
+        # data.save()
 
-    return render(request,'Update.html', {'users': users, 'books': books})
+        return JsonResponse(
+            {
+                'message': 'Successfully selected book',
+                'book_id' : book_id,
+            }
+        )
 
 def EditUser(request, user_id):
     user = User.objects.get(user_id=user_id)
